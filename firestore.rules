@@ -1,0 +1,257 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.playbackSpeed is number && data.playbackSpeed >= 0.5 && data.playbackSpeed <= 3.0 &&
+             data.voicePitch is number && data.voicePitch >= 0.5 && data.voicePitch <= 2.0 &&
+             data.themeMode is string && data.themeMode in ['DARK', 'LIGHT', 'HIGH_CONTRAST'] &&
+             data.textScale is number && data.textScale >= 1.0 && data.textScale <= 2.0 &&
+             data.hapticFeedback is bool &&
+             data.spokenFeedback is bool &&
+             data.preferredLanguage is string && data.preferredLanguage.size() >= 2 && data.preferredLanguage.size() <= 10 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBook(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.author is string && data.author.size() >= 1 && data.author.size() <= 120 &&
+             data.synopsis is string && data.synopsis.size() <= 1000 &&
+             data.coverKey is string && data.coverKey in ['classic', 'nature', 'poetry', 'scanned'] &&
+             data.sourceType is string && data.sourceType in ['CATALOG', 'SCANNED'] &&
+             (!('catalogId' in data) || (data.catalogId is string && data.catalogId.size() >= 1 && data.catalogId.size() <= 80)) &&
+             data.language is string && data.language.size() >= 2 && data.language.size() <= 10 &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 60)) &&
+             (!('tags' in data) || (data.tags is list && data.tags.size() <= 10)) &&
+             (!('favorite' in data) || data.favorite is bool) &&
+             data.chapterCount is int && data.chapterCount >= 0 && data.chapterCount <= 500 &&
+             data.currentChapterIndex is int && data.currentChapterIndex >= 0 && data.currentChapterIndex <= 500 &&
+             data.currentParagraphIndex is int && data.currentParagraphIndex >= 0 && data.currentParagraphIndex <= 10000 &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+             data.totalDurationSeconds is int && data.totalDurationSeconds >= 0 && data.totalDurationSeconds <= 1000000 &&
+             (!('lastPlayedAt' in data) || (data.lastPlayedAt is timestamp && data.lastPlayedAt <= request.time)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChapter(data, userId, bookId) {
+      return data.userId is string && data.userId == userId &&
+             data.bookId is string && data.bookId == bookId &&
+             data.chapterNumber is int && data.chapterNumber >= 1 && data.chapterNumber <= 500 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 50000 &&
+             data.durationSeconds is int && data.durationSeconds >= 1 && data.durationSeconds <= 100000 &&
+             data.lastParagraphIndex is int && data.lastParagraphIndex >= 0 && data.lastParagraphIndex <= 10000 &&
+             data.completed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBookmark(data, userId, bookId) {
+      return data.userId is string && data.userId == userId &&
+             data.bookId is string && data.bookId == bookId &&
+             data.chapterId is string && isValidId(data.chapterId) &&
+             data.chapterNumber is int && data.chapterNumber >= 1 && data.chapterNumber <= 500 &&
+             data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 160 &&
+             data.paragraphIndex is int && data.paragraphIndex >= 0 && data.paragraphIndex <= 10000 &&
+             data.snippet is string && data.snippet.size() <= 200 &&
+             data.note is string && data.note.size() <= 120 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'playbackSpeed', 'voicePitch',
+                         'themeMode', 'textScale', 'hapticFeedback', 'spokenFeedback',
+                         'preferredLanguage', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'playbackSpeed', 'voicePitch',
+                         'themeMode', 'textScale', 'hapticFeedback', 'spokenFeedback',
+                         'preferredLanguage', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'playbackSpeed', 'voicePitch',
+                         'themeMode', 'textScale', 'hapticFeedback', 'spokenFeedback',
+                         'preferredLanguage', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /books/{bookId} {
+        allow get: if isOwner(userId) && isValidId(bookId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(bookId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'author', 'synopsis', 'coverKey',
+                           'sourceType', 'language', 'chapterCount', 'currentChapterIndex',
+                           'currentParagraphIndex', 'progressPercent', 'totalDurationSeconds',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'author', 'synopsis', 'coverKey',
+                           'sourceType', 'catalogId', 'language', 'category', 'tags', 'favorite',
+                           'chapterCount', 'currentChapterIndex', 'currentParagraphIndex',
+                           'progressPercent', 'totalDurationSeconds', 'lastPlayedAt',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidBook(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(bookId) &&
+                         isValidBook(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().sourceType == existing().sourceType &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: update playback progress
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'currentChapterIndex', 'currentParagraphIndex',
+                             'progressPercent', 'lastPlayedAt', 'updatedAt'
+                           ]) ||
+                           // Action: toggle favorite status
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'favorite', 'updatedAt'
+                           ]) ||
+                           // Action: edit category and tags
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'category', 'tags', 'updatedAt'
+                           ]) ||
+                           // Action: add chapter or edit book metadata
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'author', 'synopsis', 'coverKey', 'category', 'tags',
+                             'chapterCount', 'totalDurationSeconds', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(bookId);
+
+        match /chapters/{chapterId} {
+          allow get: if isOwner(userId) && isValidId(bookId) && isValidId(chapterId);
+          allow list: if isOwner(userId) && isValidId(bookId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(bookId) &&
+                           isValidId(chapterId) &&
+                           incoming().keys().hasAll([
+                             'userId', 'bookId', 'chapterNumber', 'title', 'content',
+                             'durationSeconds', 'lastParagraphIndex', 'completed',
+                             'createdAt', 'updatedAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'userId', 'bookId', 'chapterNumber', 'title', 'content',
+                             'durationSeconds', 'lastParagraphIndex', 'completed',
+                             'createdAt', 'updatedAt'
+                           ]) &&
+                           isValidChapter(incoming(), userId, bookId) &&
+                           (
+                             exists(/databases/$(database)/documents/users/$(userId)/books/$(bookId)) ||
+                             existsAfter(/databases/$(database)/documents/users/$(userId)/books/$(bookId))
+                           );
+
+          allow update: if isOwner(userId) &&
+                           isValidId(bookId) &&
+                           isValidId(chapterId) &&
+                           isValidChapter(incoming(), userId, bookId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().bookId == existing().bookId &&
+                           incoming().createdAt == existing().createdAt &&
+                           (
+                             // Action: sync chapter listening progress
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'lastParagraphIndex', 'completed', 'updatedAt'
+                             ]) ||
+                             // Action: edit scanned chapter text or title
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'title', 'content', 'durationSeconds', 'updatedAt'
+                             ])
+                           );
+
+          allow delete: if isOwner(userId) && isValidId(bookId) && isValidId(chapterId);
+        }
+
+        match /bookmarks/{bookmarkId} {
+          allow get: if isOwner(userId) && isValidId(bookId) && isValidId(bookmarkId);
+          allow list: if isOwner(userId) && isValidId(bookId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(bookId) &&
+                           isValidId(bookmarkId) &&
+                           incoming().keys().hasAll([
+                             'userId', 'bookId', 'chapterId', 'chapterNumber',
+                             'chapterTitle', 'paragraphIndex', 'snippet', 'note',
+                             'createdAt', 'updatedAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'userId', 'bookId', 'chapterId', 'chapterNumber',
+                             'chapterTitle', 'paragraphIndex', 'snippet', 'note',
+                             'createdAt', 'updatedAt'
+                           ]) &&
+                           isValidBookmark(incoming(), userId, bookId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/books/$(bookId));
+
+          allow update: if isOwner(userId) &&
+                           isValidId(bookId) &&
+                           isValidId(bookmarkId) &&
+                           isValidBookmark(incoming(), userId, bookId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().bookId == existing().bookId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'note', 'updatedAt'
+                           ]);
+
+          allow delete: if isOwner(userId) && isValidId(bookId) && isValidId(bookmarkId);
+        }
+      }
+    }
+  }
+}

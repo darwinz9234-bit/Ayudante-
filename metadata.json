@@ -1,0 +1,6 @@
+{
+  "name": "VozLibro",
+  "description": "Aplicación gratuita de audiolibros sin anuncios ni compras, con descarga de capítulos sin conexión, escáner OCR de libros para lectura en voz alta, sincronización en la nube y accesibilidad mejorada.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

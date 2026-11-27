@@ -1,0 +1,158 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile, accessibility preferences, and synced audio playback settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Display name shown in profile." },
+        "email": { "type": "string", "description": "Optional user email address (private to owner)." },
+        "playbackSpeed": { "type": "number", "description": "Preferred narration speed multiplier (0.5 to 3.0)." },
+        "voicePitch": { "type": "number", "description": "Preferred TTS voice pitch multiplier (0.5 to 2.0)." },
+        "themeMode": { "type": "string", "enum": ["DARK", "LIGHT", "HIGH_CONTRAST"], "description": "Visual theme mode including high-contrast accessibility mode." },
+        "textScale": { "type": "number", "description": "Reader typography scale factor (1.0 to 2.0)." },
+        "hapticFeedback": { "type": "boolean", "description": "Whether tactile haptic feedback is enabled on controls." },
+        "spokenFeedback": { "type": "boolean", "description": "Whether spoken audio confirmations are enabled." },
+        "preferredLanguage": { "type": "string", "description": "Preferred narration language code (e.g. es, en)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "playbackSpeed",
+        "voicePitch",
+        "themeMode",
+        "textScale",
+        "hapticFeedback",
+        "spokenFeedback",
+        "preferredLanguage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Book": {
+      "title": "Book",
+      "description": "An audiobook in the user's cloud-synced library (from free catalog or scanned via OCR).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "title": { "type": "string", "description": "Title of the audiobook." },
+        "author": { "type": "string", "description": "Author name or scanned source." },
+        "synopsis": { "type": "string", "description": "Short summary or description of the book." },
+        "coverKey": { "type": "string", "enum": ["classic", "nature", "poetry", "scanned"], "description": "Visual cover preset key." },
+        "sourceType": { "type": "string", "enum": ["CATALOG", "SCANNED"], "description": "Origin of the book." },
+        "catalogId": { "type": "string", "description": "Optional catalog identifier to prevent duplicate imports." },
+        "language": { "type": "string", "description": "Language code for TTS narration (e.g. es, en)." },
+        "category": { "type": "string", "description": "Optional genre or category label for filtering." },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Optional user or catalog tags (up to 10 tags)."
+        },
+        "favorite": { "type": "boolean", "description": "Whether the user marked this audiobook as a favorite." },
+        "chapterCount": { "type": "integer", "description": "Total number of chapters in the book." },
+        "currentChapterIndex": { "type": "integer", "description": "Zero-based index of the last listened chapter." },
+        "currentParagraphIndex": { "type": "integer", "description": "Zero-based paragraph index within the current chapter." },
+        "progressPercent": { "type": "integer", "description": "Overall listening progress percentage (0-100)." },
+        "totalDurationSeconds": { "type": "integer", "description": "Estimated total duration of all chapters in seconds." },
+        "lastPlayedAt": { "type": "string", "format": "date-time", "description": "Optional timestamp when last played via FieldValue.serverTimestamp()." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "title",
+        "author",
+        "synopsis",
+        "coverKey",
+        "sourceType",
+        "language",
+        "chapterCount",
+        "currentChapterIndex",
+        "currentParagraphIndex",
+        "progressPercent",
+        "totalDurationSeconds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Chapter": {
+      "title": "Chapter",
+      "description": "A chapter belonging to an audiobook with text content and synced reading progress.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "bookId": { "type": "string", "description": "Parent book document ID." },
+        "chapterNumber": { "type": "integer", "description": "1-based chapter sequence number." },
+        "title": { "type": "string", "description": "Title of the chapter." },
+        "content": { "type": "string", "description": "Full text content of the chapter for OCR/TTS narration." },
+        "durationSeconds": { "type": "integer", "description": "Estimated listening duration in seconds." },
+        "lastParagraphIndex": { "type": "integer", "description": "Zero-based paragraph index reached in this chapter." },
+        "completed": { "type": "boolean", "description": "Whether the user finished listening to this chapter." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "bookId",
+        "chapterNumber",
+        "title",
+        "content",
+        "durationSeconds",
+        "lastParagraphIndex",
+        "completed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "An audio bookmark saved at a specific chapter and paragraph position.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "bookId": { "type": "string", "description": "Parent book document ID." },
+        "chapterId": { "type": "string", "description": "Chapter document ID." },
+        "chapterNumber": { "type": "integer", "description": "1-based chapter sequence number." },
+        "chapterTitle": { "type": "string", "description": "Title of the bookmarked chapter." },
+        "paragraphIndex": { "type": "integer", "description": "Zero-based paragraph index of the bookmark." },
+        "snippet": { "type": "string", "description": "Short excerpt of the bookmarked paragraph." },
+        "note": { "type": "string", "description": "Optional user label for this bookmark." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "bookId",
+        "chapterId",
+        "chapterNumber",
+        "chapterTitle",
+        "paragraphIndex",
+        "snippet",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and synced accessibility/playback preferences isolated per authenticated user."
+    },
+    "/users/{userId}/books/{bookId}": {
+      "schema": { "$ref": "#/entities/Book" },
+      "description": "Private user library of audiobooks and scanned books with synced playback progress."
+    },
+    "/users/{userId}/books/{bookId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/Chapter" },
+      "description": "Chapters of each user audiobook with per-chapter progress."
+    },
+    "/users/{userId}/books/{bookId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Saved audio bookmarks inside an audiobook."
+    }
+  }
+}

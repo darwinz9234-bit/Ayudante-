@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-vozlibro-85bbbbfd-2980-4ba9-8f38-0bf8dd8ec0d3</string>
+    <string name="recaptcha_site_key" translatable="false">6LfDTjUuAAAAAKTutVOGSvEB2aWjwnqWT7b8Y3vP</string>
+</resources>
